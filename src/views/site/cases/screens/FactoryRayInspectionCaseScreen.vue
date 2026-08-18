@@ -5,19 +5,17 @@
     <aside class="mini-map-panel">
       <div class="panel-title">
         <strong>巡检小地图</strong>
-        <span>路线 / 已走 / 监测扇形</span>
+        <div class="mini-map-legend">
+          <span><i class="legend-line route"></i>路线</span>
+          <span><i class="legend-line done"></i>已走</span>
+          <span><i class="legend-dot robot"></i>机器人</span>
+        </div>
       </div>
       <canvas ref="miniMapCanvasRef" class="mini-map-canvas" width="660" height="340"></canvas>
-      <div class="mini-map-legend">
-        <span><i class="legend-line route"></i>路线</span>
-        <span><i class="legend-line done"></i>已走</span>
-        <span><i class="legend-dot robot"></i>机器人</span>
-      </div>
     </aside>
 
-    <aside class="control-panel">
+    <aside class="control-panel-editor">
       <h1>工厂射线巡检</h1>
-      <p>数字孪生巡检、路径巡检、设备范围检测</p>
 
       <section>
         <div class="button-row">
@@ -29,10 +27,6 @@
           </button>
           <button class="danger" @click="deleteSelectedPoint">删除点</button>
         </div>
-        <label class="checkbox">
-          <input v-model="ui.snapRoad" type="checkbox" />
-          吸附道路中心线
-        </label>
         <input
           v-model="ui.selectedPointName"
           class="text-input"
@@ -41,12 +35,15 @@
           @input="renameSelectedPoint"
         />
       </section>
+    </aside>
 
+    <aside class="control-panel">
       <section>
         <div class="button-row">
           <button @click="startPatrol">开始</button>
           <button class="secondary" @click="pausePatrol">暂停</button>
           <button class="warning" @click="resetRobot">重置</button>
+          <button class="secondary" @click="exportRouteAndDevices">导出 JSON</button>
         </div>
         <label class="range-row">
           <span>速度</span>
@@ -72,13 +69,6 @@
           <span>路线长度</span><strong>{{ routeLengthText }}</strong>
           <span>巡检状态</span><strong>{{ ui.patrolState }}</strong>
           <span>范围命中</span><strong>{{ ui.hitCount }} 个设备</strong>
-        </div>
-      </section>
-
-      <section>
-        <div class="button-row">
-          <button class="secondary" @click="exportRouteAndDevices">导出 JSON</button>
-          <button class="warning" @click="clearInspectionSession({ clearLogs: true })">清空记录</button>
         </div>
       </section>
     </aside>
@@ -334,7 +324,6 @@ const inspectionLogs = ref([])
 const ui = reactive({
   editMode: false,
   addMode: false,
-  snapRoad: true,
   selectedIndex: -1,
   selectedPointName: '',
   selectedDeviceId: INITIAL_DEVICES[0].id,
@@ -1129,7 +1118,6 @@ function handleScenePointerDown(event) {
 
   let point = intersects[0].point.clone()
   point.y = 0.32
-  point = snapToRoad(point)
   runtime.points.push(point)
   runtime.pointMeta.push({ id: String(Date.now()), name: `P${runtime.points.length}` })
   selectMarker(runtime.points.length - 1)
@@ -1142,7 +1130,7 @@ function handleScenePointerMove(event) {
   raycaster.setFromCamera(pointer, camera)
   const hit = new THREE.Vector3()
   if (raycaster.ray.intersectPlane(dragPlane, hit)) {
-    const point = snapToRoad(new THREE.Vector3(hit.x, 0.32, hit.z))
+    const point = new THREE.Vector3(hit.x, 0.32, hit.z)
     runtime.points[runtime.draggingIndex].copy(point)
     refreshRoute()
   }
@@ -1225,7 +1213,7 @@ function startPatrol() {
   const isNewSession = !ui.patrolStarted || ui.distance >= ui.totalLength
   if (ui.distance >= ui.totalLength) ui.distance = 0
   if (isNewSession) {
-    clearInspectionSession({ clearLogs: true })
+    clearInspectionSession()
     ui.patrolStarted = true
   }
   ui.playing = true
@@ -1244,18 +1232,18 @@ function resetRobot() {
   ui.patrolStarted = false
   ui.distance = 0
   runtime.stopUntil = 0
-  clearInspectionSession({ clearLogs: true })
+  clearInspectionSession()
   if (runtime.points.length) robot.position.set(runtime.points[0].x, 0, runtime.points[0].z)
   updateRobotByDistance()
   ui.patrolState = '未开始'
 }
 
-function clearInspectionSession({ clearLogs = true } = {}) {
+function clearInspectionSession() {
   runtime.hitDeviceIds.clear()
   runtime.inspectedThisRun.clear()
   runtime.lastDeviceHitTime.clear()
   ui.hitCount = 0
-  if (clearLogs) inspectionLogs.value = []
+  inspectionLogs.value = []
   renderDevices()
 }
 
@@ -1353,30 +1341,6 @@ function toPointer(event) {
   const rect = renderer.domElement.getBoundingClientRect()
   pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
   pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
-}
-
-function nearestPointOnSegment(point, a, b) {
-  const ab = new THREE.Vector3().subVectors(b, a)
-  const denominator = ab.lengthSq()
-  if (denominator <= 0.0001) return a.clone()
-  const ap = new THREE.Vector3().subVectors(point, a)
-  const t = THREE.MathUtils.clamp(ap.dot(ab) / denominator, 0, 1)
-  return new THREE.Vector3().copy(a).add(ab.multiplyScalar(t))
-}
-
-function snapToRoad(point) {
-  if (!ui.snapRoad || runtime.roadBasePoints.length < 2) return point
-  let best = point
-  let bestDist = Infinity
-  for (let index = 0; index < runtime.roadBasePoints.length - 1; index += 1) {
-    const candidate = nearestPointOnSegment(point, runtime.roadBasePoints[index], runtime.roadBasePoints[index + 1])
-    const distance = candidate.distanceTo(point)
-    if (distance < bestDist) {
-      bestDist = distance
-      best = candidate
-    }
-  }
-  return new THREE.Vector3(best.x, 0.32, best.z)
 }
 
 function orientRobotToward(target) {
@@ -1599,6 +1563,7 @@ defineExpose({
 }
 
 .mini-map-panel,
+.control-panel-editor,
 .control-panel,
 .device-panel,
 .ray-hud,
@@ -1653,7 +1618,6 @@ defineExpose({
 .mini-map-legend {
   display: flex;
   gap: 12px;
-  margin-top: 8px;
   color: #cbd5e1;
   font-size: 11px;
 }
@@ -1689,7 +1653,7 @@ defineExpose({
 }
 
 .control-panel {
-  top: 280px;
+  top: 426px;
   left: 56px;
   width: 300px;
   max-height: calc(100vh - 276px);
@@ -1698,6 +1662,27 @@ defineExpose({
   padding: 12px;
 }
 
+.control-panel-editor {
+  top: 290px;
+  left: 56px;
+  width: 300px;
+  max-height: calc(100vh - 276px);
+  overflow: auto;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.control-panel-editor h1 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.control-panel-editor section {
+  margin-top: 10px;
+}
+
+.control-panel-editor + section,
 .control-panel section + section {
   margin-top: 12px;
   padding-top: 12px;
@@ -1708,7 +1693,7 @@ defineExpose({
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 8px;
+  margin: 8px 0;
 }
 
 button {

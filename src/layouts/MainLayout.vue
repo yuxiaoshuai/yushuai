@@ -61,8 +61,7 @@ const route = useRoute()
 const navItems = [
   { label: '案例', to: '/demo', match: ['/demo'] },
   { label: '博客', to: '/blog', match: ['/blog'] },
-  { label: '留言', to: '/guestbook', match: ['/guestbook'] },
-  { label: '其它', to: '/other/home', match: ['/other', '/app'] },
+  { label: '工具', to: '/utils', match: ['/utils'] },
   { label: '关于', to: '/about', match: ['/about'] },
   { label: 'AI', to: 'https://chat.yushuai.online', external: true },
 ]

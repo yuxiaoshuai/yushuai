@@ -189,6 +189,7 @@ function initRenderer() {
 function initControls() {
   controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
+  controls.enablePan = false
   controls.target.set(0, 1.2, 0)
   controls.maxDistance = 12
   controls.minDistance = 1.2

@@ -16,8 +16,8 @@ export default defineConfig({
     },
   },
   build: {
+    chunkSizeWarningLimit: 1600,
     rollupOptions: {
-      chunkSizeWarningLimit: 1600,
       // output:{
       //   manualChunks(id) {
       //     if (id.includes('node_modules')) {
@@ -29,6 +29,10 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      "/api/model-compressor": {
+        target: "http://127.0.0.1:5179",
+        changeOrigin: true,
+      },
       "/api": {
         target: "http://localhost:9090",
         changeOrigin: true,

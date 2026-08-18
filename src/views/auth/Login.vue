@@ -4,7 +4,7 @@
       <div class="brand">
         <div class="logo" aria-hidden="true">YS</div>
         <div>
-          <div class="title">于舒爱 · Chat</div>
+          <div class="title">YuShuai</div>
           <div class="subtitle">登录后继续使用</div>
         </div>
       </div>
@@ -89,7 +89,7 @@ import { getCaptcha, login } from '@/api/auth/authService'
 import { setMe, setToken } from '@/utils/auth'
 
 const PHONE_PATTERN = /^1[3-9]\d{9}$/
-const DEFAULT_REDIRECT = '/other/home'
+const DEFAULT_REDIRECT = '/'
 
 const router = useRouter()
 const route = useRoute()

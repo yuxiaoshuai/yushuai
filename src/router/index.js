@@ -1,36 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { getToken } from '@/utils/auth'
-
-const appChildren = [
-  {
-    path: 'home',
-    name: 'Home',
-    component: () => import('@/views/main/Home.vue'),
-  },
-  // Reserved routes (placeholders)
-  {
-    path: 'chat',
-    name: 'Chat',
-    component: () => import('@/components/UnderDevelopPage.vue'),
-  },
-  {
-    path: 'friends',
-    name: 'Friends',
-    component: () => import('@/components/UnderDevelopPage.vue'),
-  },
-  {
-    path: 'settings',
-    name: 'Settings',
-    component: () => import('@/components/UnderDevelopPage.vue'),
-  },
-]
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/',
-      // redirect: () => (getToken() ? '/other/home' : '/login'),
       redirect: '/x',
     },
     
@@ -59,10 +33,20 @@ const router = createRouter({
       meta: { public: true, siteTitle: '博客', siteSlug: 'blog' },
     },
     {
+      path: '/utils',
+      name: 'Utils',
+      component: () => import('@/views/site/utils/UtilsHome.vue'),
+      meta: { public: true, siteTitle: '工具', siteSlug: 'utils' },
+    },
+    {
+      path: '/utils/3d-model-compressor',
+      name: 'ModelCompressor',
+      component: () => import('@/views/site/utils/ModelCompressor.vue'),
+      meta: { public: true, siteTitle: '3D 模型压缩', siteSlug: '3d-model-compressor' },
+    },
+    {
       path: '/guestbook',
-      name: 'Guestbook',
-      component: () => import('@/components/UnderDevelopPage.vue'),
-      meta: { public: true, siteTitle: '留言', siteSlug: 'guestbook' },
+      redirect: '/utils',
     },
     {
       path: '/about',
@@ -79,15 +63,6 @@ const router = createRouter({
       meta: { public: true, layout: 'blank' },
     },
 
-    {
-      path: '/other',
-      alias: '/app',
-      component: () => import('@/views/main/MainLayout.vue'),
-      meta: { requiresAuth: true },
-      redirect: '/other/home',
-      children: appChildren,
-    },
-
     // 404
     {
       path: '/:pathMatch(.*)*',
@@ -97,29 +72,5 @@ const router = createRouter({
     },
   ],
 })
-
-function isSafeRedirectPath(path) {
-  return typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')
-}
-
-// router.beforeEach((to, from, next) => {
-//   return '/'
-//   // const token = getToken()
-
-//   // if (token && to.path === '/login') {
-//   //   return '/other/home'
-//   // }
-
-//   // if (to.matched.some((record) => record.meta?.requiresAuth) && !token) {
-//   //   return {
-//   //     path: '/login',
-//   //     query: {
-//   //       redirect: isSafeRedirectPath(to.fullPath) ? to.fullPath : '/',
-//   //     },
-//   //   }
-//   // }
-
-//   return true
-// })
 
 export default router
