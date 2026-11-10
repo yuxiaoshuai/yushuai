@@ -10,6 +10,7 @@
       v-if="showLoading && (isLoading || errorMessage)"
       :progress="progress"
       :error="errorMessage"
+      @retry="initViewer"
     />
 
     <ModelAnimationControls
@@ -104,6 +105,8 @@ const isLoading = ref(false)
 const errorMessage = ref('')
 const animationNames = ref([])
 const currentAnimation = ref('')
+let initGeneration = 0
+let unmounted = false
 
 const modelName = computed(() => modelRegistry[props.modelId]?.name || '')
 
@@ -112,15 +115,19 @@ function normalizeError(error) {
 }
 
 function dispose() {
+  initGeneration += 1
   viewer.value?.dispose?.()
   viewer.value = null
 }
 
 async function initViewer() {
+  if (unmounted) return
   dispose()
+  const generation = initGeneration
+  const isCurrent = () => !unmounted && generation === initGeneration
   await nextTick()
 
-  if (!containerRef.value) return
+  if (!isCurrent() || !containerRef.value) return
 
   progress.value = 0
   isLoading.value = true
@@ -141,10 +148,12 @@ async function initViewer() {
     modelPosition: props.modelPosition,
     modelRotation: props.modelRotation,
     onProgress: (payload) => {
+      if (!isCurrent()) return
       progress.value = payload.percent
       emit('progress', payload)
     },
     onLoaded: (payload) => {
+      if (!isCurrent()) return
       progress.value = 100
       isLoading.value = false
       animationNames.value = payload.animationNames
@@ -153,18 +162,20 @@ async function initViewer() {
       if (currentAnimation.value) emit('animation-change', currentAnimation.value)
     },
     onError: (error) => {
+      if (!isCurrent()) return
       isLoading.value = false
       errorMessage.value = normalizeError(error)
       emit('error', error)
     },
     onAnimationChange: (name) => {
+      if (!isCurrent()) return
       currentAnimation.value = name
       emit('animation-change', name)
     },
   })
 
   viewer.value.ready?.catch((error) => {
-    if (errorMessage.value) return
+    if (!isCurrent() || errorMessage.value) return
     isLoading.value = false
     errorMessage.value = normalizeError(error)
     emit('error', error)
@@ -196,7 +207,10 @@ function getAnimationNames() {
 }
 
 onMounted(initViewer)
-onBeforeUnmount(dispose)
+onBeforeUnmount(() => {
+  unmounted = true
+  dispose()
+})
 
 watch(
   () => [

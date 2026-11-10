@@ -36,6 +36,8 @@ yarn-error.log*
 *.map
 .codex-chrome-robot-verify/
 coverage/
+test-results/
+playwright-report/
 
 # 5. 打包工具配置
 *.tgz

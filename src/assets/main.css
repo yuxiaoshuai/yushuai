@@ -11,6 +11,16 @@
   --border: rgba(230, 237, 243, 0.12);
   --focus: rgba(130, 170, 255, 0.65);
   --danger: rgba(255, 107, 107, 0.85);
+  --scrollbar-track: #202020;
+  --scrollbar-thumb: #2a2a3d;
+  --scrollbar-thumb-hover: #34344a;
+}
+
+/* Follow the existing time-based layout theme for viewport and nested scrollbars. */
+html:has(.site-layout.is-daytime) {
+  --scrollbar-track: #f5f6f9;
+  --scrollbar-thumb: #b7bfcd;
+  --scrollbar-thumb-hover: #929dad;
 }
 
 *,
@@ -21,7 +31,7 @@
 
 html {
   scrollbar-width: thin;
-  scrollbar-color: #2a2a3d #202020;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 body {
@@ -53,23 +63,41 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background-color: #202020;
+  background-color: var(--scrollbar-track);
   border-radius: 5px;
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #2a2a3d;
+  background-color: var(--scrollbar-thumb);
   border: none;
   border-radius: 5px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #34344a;
+  background: var(--scrollbar-thumb-hover);
 }
 
 ::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* Demo details fill the viewport below the header. Inner scroll interactions remain available. */
+html:has(.site-layout.is-demo-screen),
+html:has(.site-layout.is-demo-screen) body {
+  overflow: hidden;
+}
+
+.site-layout.is-demo-screen .site-container,
+.site-layout.is-demo-screen .site-container * {
+  scrollbar-width: none;
+}
+
+.site-layout.is-demo-screen .site-container::-webkit-scrollbar,
+.site-layout.is-demo-screen .site-container *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* clickable */

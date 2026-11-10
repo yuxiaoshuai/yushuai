@@ -1,0 +1,115 @@
+.community-floor-label,
+.community-room-label {
+  padding: 0;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  font-family: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.community-floor-label {
+  width: 120px;
+  height: 48px;
+  display: block;
+  box-sizing: border-box;
+  position: relative;
+  color: #fff;
+  font-size: 24px;
+}
+
+.community-floor-label .text {
+  display: block;
+  margin-top: -30px;
+  text-align: center;
+  animation: communityText 1s ease-in-out infinite alternate;
+}
+
+.community-floor-label::after {
+  content: '';
+  width: 48px;
+  height: 48px;
+  left: 36px;
+  bottom: 0;
+  position: absolute;
+  border-radius: 50% 50% 0;
+  border: 15px solid #fff;
+  transform: rotate(45deg);
+  box-sizing: border-box;
+  animation: communityMarker 1s ease-in-out infinite alternate;
+}
+
+.community-floor-label::before {
+  content: '';
+  box-sizing: border-box;
+  position: absolute;
+  left: 36px;
+  right: 0;
+  margin: auto;
+  top: 150%;
+  width: 24px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 20%);
+  animation: communityShadow 1s ease-in-out infinite alternate;
+}
+
+.community-room-label {
+  width: 100px;
+  height: 100px;
+  box-sizing: border-box;
+  position: relative;
+  color: #fff;
+  font-size: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+
+.community-room-label .text {
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #000;
+  animation: communityText 1s ease-in-out infinite alternate;
+}
+
+.community-room-label .camera-bg,
+.community-room-label .electricity-bg,
+.community-room-label .water-bg {
+  display: block;
+  width: 48px;
+  height: 48px;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: communityText 1s ease-in-out infinite alternate;
+}
+
+.community-room-label .camera-bg { background-image: url('/demos/community/images/camera.png'); }
+.community-room-label .electricity-bg { background-image: url('/demos/community/images/电表.png'); }
+.community-room-label .water-bg { background-image: url('/demos/community/images/水表.png'); }
+
+.community-floor-label:focus-visible,
+.community-room-label:focus-visible { outline: 3px solid #69dfff; outline-offset: 5px; }
+
+@keyframes communityMarker {
+  from { transform: rotate(45deg) translate(5px, 5px); }
+  to { transform: rotate(45deg) translate(-5px, -5px); }
+}
+@keyframes communityText {
+  from { transform: translateY(5px); }
+  to { transform: translateY(-5px); }
+}
+@keyframes communityShadow {
+  from { transform: scale(0.5); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .community-floor-label::before,
+  .community-floor-label::after,
+  .community-floor-label .text,
+  .community-room-label .text,
+  .community-room-label .camera-bg,
+  .community-room-label .electricity-bg,
+  .community-room-label .water-bg { animation: none; }
+}

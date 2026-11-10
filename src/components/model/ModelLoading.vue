@@ -1,11 +1,14 @@
 <template>
   <div class="model-loading" role="status">
     {{ message }}
+    <button v-if="error" type="button" class="model-loading__retry" @click="$emit('retry')">重试</button>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
+
+defineEmits(['retry'])
 
 const props = defineProps({
   progress: {
@@ -38,5 +41,16 @@ const message = computed(() => {
   font-weight: 700;
   transform: translate(-50%, -50%);
   backdrop-filter: blur(8px);
+}
+
+.model-loading__retry {
+  margin-left: 10px;
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 </style>

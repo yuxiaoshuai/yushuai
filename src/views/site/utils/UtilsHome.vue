@@ -65,7 +65,7 @@ const reservedTools = [
 
 .utils-head h1 {
   margin: 0;
-  color: #f5f7fb;
+  color: var(--site-heading, #f5f7fb);
   font-size: 34px;
   line-height: 1.15;
 }

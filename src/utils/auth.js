@@ -1,5 +1,11 @@
-const TOKEN_KEY = 'yushuai_token'
-const ME_KEY = 'yushuai_me'
+export const TOKEN_KEY = 'yushuai_token'
+export const ME_KEY = 'yushuai_me'
+export const AUTH_IDENTITY_CHANGED_EVENT = 'yushuai:identity-change'
+export const AUTH_PROFILE_CHANGED_EVENT = 'yushuai:profile-change'
+
+function notifyIdentityChange() {
+  window.dispatchEvent(new Event(AUTH_IDENTITY_CHANGED_EVENT))
+}
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY) || ''
@@ -7,11 +13,15 @@ export function getToken() {
 
 export function setToken(token) {
   if (!token) return
+  const changed = getToken() !== token
   localStorage.setItem(TOKEN_KEY, token)
+  if (changed) notifyIdentityChange()
 }
 
 export function clearToken() {
+  const changed = Boolean(getToken())
   localStorage.removeItem(TOKEN_KEY)
+  if (changed) notifyIdentityChange()
 }
 
 export function getMe() {
@@ -26,14 +36,19 @@ export function getMe() {
 
 export function setMe(me) {
   if (!me) return
-  localStorage.setItem(ME_KEY, JSON.stringify(me))
+  const value = JSON.stringify(me)
+  if (localStorage.getItem(ME_KEY) === value) return
+  localStorage.setItem(ME_KEY, value)
+  window.dispatchEvent(new Event(AUTH_PROFILE_CHANGED_EVENT))
 }
 
 export function clearMe() {
+  const changed = localStorage.getItem(ME_KEY) !== null
   localStorage.removeItem(ME_KEY)
+  if (changed) window.dispatchEvent(new Event(AUTH_PROFILE_CHANGED_EVENT))
 }
 
 export function logoutLocal() {
-  clearToken()
   clearMe()
+  clearToken()
 }

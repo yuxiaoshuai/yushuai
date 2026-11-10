@@ -29,6 +29,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      "/ws": {
+        target: "http://localhost:9090",
+        ws: true,
+        // Preserve the browser Origin for the backend handshake allowlist.
+        changeOrigin: false,
+      },
       "/api/model-compressor": {
         target: "http://127.0.0.1:5179",
         changeOrigin: true,

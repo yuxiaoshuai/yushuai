@@ -40,11 +40,14 @@
 </template>
 
 <script setup>
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
 const goBack = () => {
   if (window.history.length > 1) {
-    window.history.back()
+    router.back()
   } else {
-    window.location.href = '/'
+    router.push('/')
   }
 }
 </script>

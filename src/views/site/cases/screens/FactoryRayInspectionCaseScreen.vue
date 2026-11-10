@@ -2,76 +2,78 @@
   <div class="factory-ray-screen">
     <div ref="canvasContainerRef" class="canvas-container"></div>
 
-    <aside class="mini-map-panel">
-      <div class="panel-title">
-        <strong>巡检小地图</strong>
-        <div class="mini-map-legend">
-          <span><i class="legend-line route"></i>路线</span>
-          <span><i class="legend-line done"></i>已走</span>
-          <span><i class="legend-dot robot"></i>机器人</span>
+    <div class="control-stack">
+      <aside class="mini-map-panel">
+        <div class="panel-title">
+          <strong>巡检小地图</strong>
+          <div class="mini-map-legend">
+            <span><i class="legend-line route"></i>路线</span>
+            <span><i class="legend-line done"></i>已走</span>
+            <span><i class="legend-dot robot"></i>机器人</span>
+          </div>
         </div>
-      </div>
-      <canvas ref="miniMapCanvasRef" class="mini-map-canvas" width="660" height="340"></canvas>
-    </aside>
+        <canvas ref="miniMapCanvasRef" class="mini-map-canvas" width="660" height="340"></canvas>
+      </aside>
 
-    <aside class="control-panel-editor">
-      <h1>工厂射线巡检</h1>
+      <aside class="control-panel-editor">
+        <h1>工厂射线巡检</h1>
 
-      <section>
-        <div class="button-row">
-          <button class="secondary" :class="{ active: ui.editMode }" @click="toggleEditMode">
-            {{ ui.editMode ? '退出编辑' : '点位编辑' }}
-          </button>
-          <button class="secondary" :class="{ active: ui.addMode }" @click="toggleAddMode">
-            {{ ui.addMode ? '退出新增' : '新增点' }}
-          </button>
-          <button class="danger" @click="deleteSelectedPoint">删除点</button>
-        </div>
-        <input
-          v-model="ui.selectedPointName"
-          class="text-input"
-          placeholder="点位名称"
-          :disabled="ui.selectedIndex < 0"
-          @input="renameSelectedPoint"
-        />
-      </section>
-    </aside>
+        <section>
+          <div class="button-row">
+            <button class="secondary" :class="{ active: ui.editMode }" @click="toggleEditMode">
+              {{ ui.editMode ? '退出编辑' : '点位编辑' }}
+            </button>
+            <button class="secondary" :class="{ active: ui.addMode }" @click="toggleAddMode">
+              {{ ui.addMode ? '退出新增' : '新增点' }}
+            </button>
+            <button class="danger" @click="deleteSelectedPoint">删除点</button>
+          </div>
+          <input
+            v-model="ui.selectedPointName"
+            class="text-input"
+            placeholder="点位名称"
+            :disabled="ui.selectedIndex < 0"
+            @input="renameSelectedPoint"
+          />
+        </section>
+      </aside>
 
-    <aside class="control-panel">
-      <section>
-        <div class="button-row">
-          <button @click="startPatrol">开始</button>
-          <button class="secondary" @click="pausePatrol">暂停</button>
-          <button class="warning" @click="resetRobot">重置</button>
-          <button class="secondary" @click="exportRouteAndDevices">导出 JSON</button>
-        </div>
-        <label class="range-row">
-          <span>速度</span>
-          <input v-model.number="ui.speed" type="range" min="1" max="20" step="0.5" />
-          <strong>{{ ui.speed }} m/s</strong>
-        </label>
-        <div
-          ref="progressWrapRef"
-          class="progress-wrap"
-          @pointerdown="handleProgressPointerDown"
-          @pointermove="handleProgressPointerMove"
-          @pointerup="handleProgressPointerUp"
-          @pointercancel="handleProgressPointerUp"
-        >
-          <div class="progress-bar" :style="{ width: `${ui.progressPercent}%` }"></div>
-          <div class="progress-handle" :style="{ left: `${ui.progressPercent}%` }"></div>
-        </div>
-      </section>
+      <aside class="control-panel">
+        <section>
+          <div class="button-row">
+            <button @click="startPatrol">开始</button>
+            <button class="secondary" @click="pausePatrol">暂停</button>
+            <button class="warning" @click="resetRobot">重置</button>
+            <button class="secondary" @click="exportRouteAndDevices">导出 JSON</button>
+          </div>
+          <label class="range-row">
+            <span>速度</span>
+            <input v-model.number="ui.speed" type="range" min="1" max="20" step="0.5" />
+            <strong>{{ ui.speed }} m/s</strong>
+          </label>
+          <div
+            ref="progressWrapRef"
+            class="progress-wrap"
+            @pointerdown="handleProgressPointerDown"
+            @pointermove="handleProgressPointerMove"
+            @pointerup="handleProgressPointerUp"
+            @pointercancel="handleProgressPointerUp"
+          >
+            <div class="progress-bar" :style="{ width: `${ui.progressPercent}%` }"></div>
+            <div class="progress-handle" :style="{ left: `${ui.progressPercent}%` }"></div>
+          </div>
+        </section>
 
-      <section>
-        <div class="kv">
-          <span>点位</span><strong>{{ pointCount }}</strong>
-          <span>路线长度</span><strong>{{ routeLengthText }}</strong>
-          <span>巡检状态</span><strong>{{ ui.patrolState }}</strong>
-          <span>范围命中</span><strong>{{ ui.hitCount }} 个设备</strong>
-        </div>
-      </section>
-    </aside>
+        <section>
+          <div class="kv">
+            <span>点位</span><strong>{{ pointCount }}</strong>
+            <span>路线长度</span><strong>{{ routeLengthText }}</strong>
+            <span>巡检状态</span><strong>{{ ui.patrolState }}</strong>
+            <span>范围命中</span><strong>{{ ui.hitCount }} 个设备</strong>
+          </div>
+        </section>
+      </aside>
+    </div>
 
     <aside class="device-panel">
       <header>
@@ -1550,7 +1552,9 @@ defineExpose({
 .factory-ray-screen {
   position: relative;
   width: 100%;
-  height: 100vh;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
   background: #0b1020;
   color: #e5e7eb;
@@ -1576,10 +1580,28 @@ defineExpose({
   backdrop-filter: blur(12px);
 }
 
+.control-stack {
+  position: absolute;
+  z-index: 10;
+  top: 16px;
+  bottom: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(300px, calc(50% - 24px));
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.control-stack > aside {
+  position: relative;
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .mini-map-panel {
-  top: 78px;
-  left: 56px;
-  width: 300px;
   border-radius: 10px;
   padding: 10px;
 }
@@ -1653,21 +1675,11 @@ defineExpose({
 }
 
 .control-panel {
-  top: 426px;
-  left: 56px;
-  width: 300px;
-  max-height: calc(100vh - 276px);
-  overflow: auto;
   border-radius: 10px;
   padding: 12px;
 }
 
 .control-panel-editor {
-  top: 290px;
-  left: 56px;
-  width: 300px;
-  max-height: calc(100vh - 276px);
-  overflow: auto;
   border-radius: 10px;
   padding: 12px;
 }
@@ -1826,9 +1838,10 @@ button.active {
 .device-panel {
   top: 16px;
   right: 16px;
-  width: min(460px, calc(100vw - 350px));
-  min-width: 360px;
-  max-height: calc(100vh - 32px);
+  width: min(460px, calc(100% - 350px));
+  max-width: calc(50% - 24px);
+  min-width: 0;
+  max-height: calc(100% - 32px);
   overflow-x: hidden;
   overflow-y: auto;
   border-radius: 10px;
@@ -1890,7 +1903,7 @@ button.active {
 }
 
 .device-list {
-  max-height: 24vh;
+  max-height: calc(var(--site-demo-height) * 0.24);
   min-height: 0;
   overflow: auto;
 }
@@ -1963,7 +1976,7 @@ button.active {
 
 .inspection-log {
   min-height: 0;
-  max-height: 24vh;
+  max-height: calc(var(--site-demo-height) * 0.24);
   overflow: auto;
 }
 
@@ -2007,8 +2020,9 @@ button.active {
 .ray-hud {
   top: 22px;
   left: 50%;
-  max-width: 460px;
-  min-width: 280px;
+  max-width: min(460px, calc(100% - 32px));
+  min-width: min(280px, calc(100% - 32px));
+  box-sizing: border-box;
   padding: 12px 16px;
   border-radius: 10px;
   border-color: rgba(34, 211, 238, 0.35);
@@ -2039,6 +2053,8 @@ button.active {
 .toast {
   left: 50%;
   bottom: 24px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
   padding: 10px 14px;
   border-radius: 999px;
   color: #e5e7eb;
@@ -2054,31 +2070,22 @@ button.active {
 }
 
 @media (max-width: 1280px) {
-  .mini-map-panel,
-  .control-panel {
-    width: 280px;
+  .control-stack {
+    width: min(280px, calc(50% - 24px));
   }
 
   .device-panel {
     width: 380px;
-    min-width: 340px;
   }
 }
 
 @media (max-width: 980px) {
-  .mini-map-panel {
-    width: 240px;
-  }
-
-  .control-panel {
-    top: 236px;
-    width: 240px;
+  .control-stack {
+    width: min(240px, calc(50% - 24px));
   }
 
   .device-panel {
-    right: 10px;
     width: 330px;
-    min-width: 300px;
   }
 
   .range-config,
@@ -2090,6 +2097,13 @@ button.active {
   .device-config .checkbox,
   .device-config .wide {
     grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .panel-title,
+  .mini-map-legend {
+    flex-wrap: wrap;
   }
 }
 </style>

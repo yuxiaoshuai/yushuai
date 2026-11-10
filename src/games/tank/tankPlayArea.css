@@ -1,0 +1,108 @@
+.tank-play-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+
+.tank-play-area:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.tank-canvas-wrap {
+  position: relative;
+  flex: 1 0 160px;
+  min-width: 0;
+  min-height: 160px;
+}
+
+.tank-canvas-wrap canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #101920;
+  border: 1px solid var(--site-border);
+  border-radius: 8px;
+  touch-action: none;
+}
+
+.tank-touch-controls {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100%, 440px);
+  margin: 0 auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tank-directions { display: grid; grid-template-columns: repeat(3, 56px); gap: 4px; }
+.tank-directions button { -webkit-text-stroke: 0.6px currentColor; }
+.tank-directions [data-direction='up'] { grid-column: 2; }
+.tank-directions [data-direction='left'] { grid-column: 1; }
+.tank-touch-controls button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid var(--site-border);
+  border-radius: 8px;
+  background: var(--site-header-background);
+  color: var(--site-text);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 800;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.tank-touch-controls .tank-fire {
+  width: 84px;
+  height: 68px;
+  font-size: 16px;
+  border-color: var(--site-accent);
+  color: var(--site-accent);
+}
+.tank-touch-controls button:active { background: var(--site-border); }
+.tank-touch-controls button:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
+
+@media (pointer: coarse), (max-width: 700px) {
+  .tank-touch-controls { display: flex; }
+  .tank-canvas-wrap { container-type: size; }
+  .tank-canvas-wrap canvas {
+    width: min(100%, 150cqh);
+    height: min(100%, calc(100cqw * 2 / 3));
+    margin: auto;
+  }
+}
+
+/* The 960 x 640 battlefield fills a 3:2 canvas without portrait letterboxing. */
+@media (orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 700px) {
+  .tank-canvas-wrap {
+    flex: 0 0 auto;
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: 3 / 2;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .tank-play-area { gap: 6px; }
+  .tank-canvas-wrap { flex-basis: 0; min-height: 0; }
+  .tank-directions { grid-template-columns: repeat(4, 56px); }
+  .tank-directions [data-direction] { grid-column: auto; }
+  .tank-touch-controls .tank-fire { height: 56px; }
+}

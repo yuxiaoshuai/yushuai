@@ -56,7 +56,10 @@
 
             <div class="robot-drag-hint" :style="{ opacity: canDragModel ? 1 : 0 }">支持旋转</div>
             <div v-if="loading" class="robot-status">LOADING GLB</div>
-            <div v-else-if="loadError" class="robot-status is-error">{{ loadError }}</div>
+            <div v-else-if="loadError" class="robot-status is-error">
+              {{ loadError }}
+              <button type="button" class="robot-retry" @pointerdown.stop @click.stop="initRobot">重试</button>
+            </div>
           </div>
         </div>
       </section>
@@ -68,14 +71,15 @@
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { getSharedDRACOLoader } from '@/utils/modelKit/loaders/sharedDRACOLoader'
 import {
   createScrollTimeline,
   project3DToScreen,
   registerGsap,
   scrollSceneCleanup,
 } from '@/utils/gsapKit'
-import { disposeModel } from '@/utils/modelKit'
+import { disposeModel } from '@/utils/modelKit/performance/disposeModel'
+import { createModelDiagnostics } from '@/utils/modelKit/performance/modelDiagnostics'
 
 const ROBOT_PARTS = [
   {
@@ -152,7 +156,7 @@ const ROBOT_PARTS = [
   },
 ]
 
-const ROBOT_MODEL_PATHS = ['/gltf/robot.glb', '/models/gltf/robot.glb']
+const ROBOT_MODEL_PATHS = ['gltf/robot.glb', 'models/gltf/robot.glb'].map((path) => `${import.meta.env.BASE_URL}${path}`)
 const PART_FOCUS_WINDOWS = {
   antenna: [0.02, 0.16],
   eyes: [0.1, 0.25],
@@ -249,7 +253,8 @@ let resizeRefreshTimeoutId = 0
 let visibilityHandler = null
 let rafId = 0
 let disposed = false
-let dracoLoader = null
+let initializing = false
+let diagnostics = null
 let ambientLight = null
 let keyLight = null
 let rimLight = null
@@ -280,12 +285,23 @@ watch(
 
 onMounted(async () => {
   await nextTick()
+  if (disposed) return
+  await initRobot()
+})
+
+async function initRobot() {
+  if (disposed || initializing) return
+  initializing = true
+  loading.value = true
+  loadError.value = ''
+  diagnostics = createModelDiagnostics('robot-scroll')
 
   try {
     registerGsap()
     initThree()
     bindResize()
     handleResize()
+    diagnostics.mark('renderer-ready')
     await loadRobotModel()
 
     if (disposed) return
@@ -295,10 +311,15 @@ onMounted(async () => {
     startRenderLoop()
     loading.value = false
   } catch (error) {
+    if (disposed) return
+    diagnostics.mark('error')
+    disposeScene({ closing: false })
     loading.value = false
     loadError.value = '模型加载失败'
+  } finally {
+    initializing = false
   }
-})
+}
 
 onBeforeUnmount(() => {
   disposeScene()
@@ -399,15 +420,14 @@ function scheduleScrollRefresh() {
 
 async function loadRobotModel() {
   const loader = new GLTFLoader()
-  dracoLoader = new DRACOLoader()
-  dracoLoader.setDecoderPath('/draco/')
-  dracoLoader.setDecoderConfig({ type: 'wasm' })
-  loader.setDRACOLoader(dracoLoader)
+  loader.setDRACOLoader(getSharedDRACOLoader().preload())
 
   let gltf = null
   let lastError = null
+  diagnostics.mark('load-start')
 
   for (const src of ROBOT_MODEL_PATHS) {
+    if (disposed) return
     try {
       gltf = await loader.loadAsync(src)
       break
@@ -416,11 +436,17 @@ async function loadRobotModel() {
     }
   }
 
+  if (disposed) {
+    disposeModel(gltf?.scene)
+    return
+  }
+
   if (!gltf?.scene) {
     throw lastError || new Error('Robot model not found.')
   }
 
   model = gltf.scene
+  diagnostics.mark('model-ready')
   model.name = 'RobotScrollModel'
   prepareModel(model)
   normalizeModel(model)
@@ -770,7 +796,7 @@ function clamp(value, min, max) {
 }
 
 function startRenderLoop() {
-  if (disposed || rafId || document.hidden) return
+  if (disposed || !renderer || !camera || rafId || document.hidden) return
   clock.getDelta()
   rafId = requestAnimationFrame(renderLoop)
 }
@@ -801,6 +827,7 @@ function renderLoop() {
   updateMaterialEffects(elapsed)
   updateLabelProjection()
   renderer.render(scene, camera)
+  if (model) diagnostics.mark('first-frame')
 }
 
 function handlePointerDown(event) {
@@ -877,8 +904,8 @@ function setLightEnabled(value) {
   if (rimLight) rimLight.intensity = 2.3 * lightScale
 }
 
-function disposeScene() {
-  disposed = true
+function disposeScene({ closing = true } = {}) {
+  if (closing) disposed = true
 
   if (resizeRefreshId) {
     cancelAnimationFrame(resizeRefreshId)
@@ -900,7 +927,6 @@ function disposeScene() {
     disposeModel,
     stopRaf: stopRenderLoop,
     disposers: [
-      () => dracoLoader?.dispose?.(),
       () => document.removeEventListener('visibilitychange', visibilityHandler),
     ],
   })
@@ -910,7 +936,6 @@ function disposeScene() {
   camera = null
   renderer = null
   model = null
-  dracoLoader = null
   nodeMap.clear()
   partAnchors.clear()
 }
@@ -931,8 +956,8 @@ defineExpose({
 <style scoped>
 .case-screen {
   position: relative;
-  height: 100vh;
-  max-height: 100vh;
+  height: 100%;
+  max-height: 100%;
   min-height: 0;
   width: 100%;
   overflow: hidden;
@@ -943,11 +968,11 @@ defineExpose({
 }
 
 .screen-shell {
-  width: min(calc(100% - 64px));
-  height: min(calc(100vh - 58px));
-  min-height: 420px;
-  margin: 0 auto;
-  padding-top: 58px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
@@ -956,10 +981,10 @@ defineExpose({
   width: 100%;
   max-width: 100%;
   height: 100%;
-  min-height: 240px;
+  min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  border-radius: 8px;
+  overscroll-behavior-y: contain;
   background:
     radial-gradient(circle at 50% 52%, rgba(255, 255, 255, 0.08), transparent 42%),
     #08080c;
@@ -967,6 +992,7 @@ defineExpose({
 }
 
 .robot-scroll-demo::-webkit-scrollbar {
+  display: none;
   width: 0;
   height: 0;
 }
@@ -981,9 +1007,9 @@ defineExpose({
   position: relative;
   max-width: 100%;
   height: var(--robot-pin-height, 100%);
-  min-height: 360px;
+  min-height: 0;
+  box-sizing: border-box;
   overflow: hidden;
-  border: 1px solid rgba(230, 237, 243, 0.12);
   background:
     linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
@@ -1165,20 +1191,24 @@ defineExpose({
   letter-spacing: 0.04em;
 }
 
+.robot-retry {
+  display: block;
+  margin: 8px auto 0;
+  padding: 4px 12px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
 .is-light-off .robot-scroll-pin {
   filter: saturate(0.78) brightness(0.82);
 }
 
 @media (max-width: 720px) {
-  .screen-shell {
-    width: calc(100% - 28px);
-    height: calc(100vh - 92px);
-    min-height: 360px;
-    padding-top: 64px;
-  }
-
   .robot-scroll-pin {
-    min-height: 360px;
     background-size: 36px 36px, 36px 36px, auto, auto;
   }
 

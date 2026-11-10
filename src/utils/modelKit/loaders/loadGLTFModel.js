@@ -8,7 +8,7 @@ function normalizeModelError(error, src) {
   return new Error(`Model load failed: ${src}. ${message}`)
 }
 
-function createModelResult(model, fromCache = false) {
+function createModelResult(model) {
   const animations = Array.isArray(model.animations) ? model.animations : []
   const animationNames = animations.map((animation) => animation.name).filter(Boolean)
 
@@ -17,7 +17,7 @@ function createModelResult(model, fromCache = false) {
     animations,
     animationNames,
     rawGltf: model.rawGltf,
-    dispose: () => disposeModel(model.scene, { disposeResources: !fromCache }),
+    dispose: model.dispose || (() => disposeModel(model.scene)),
   }
 }
 
@@ -31,9 +31,10 @@ export async function loadGLTFModel(src, options = {}) {
 
   if (cached) {
     const cloned = cloneCachedModel(cached)
-    return createModelResult(cloned, true)
+    return createModelResult(cloned)
   }
 
+  let loader
   try {
     const manager = createLoadingManager({
       onStart: options.onStart,
@@ -41,13 +42,13 @@ export async function loadGLTFModel(src, options = {}) {
       onLoad: options.onLoad,
       onError: options.onError,
     })
-    const loader = createGLTFLoader({ ...options, manager })
+    loader = createGLTFLoader({ ...options, manager })
     const rawGltf = await loader.loadAsync(src)
 
     if (useCache) {
       setModelCache(src, rawGltf)
       const cloned = cloneCachedModel(rawGltf)
-      return createModelResult(cloned, true)
+      return createModelResult(cloned)
     }
 
     return createModelResult({
@@ -57,5 +58,8 @@ export async function loadGLTFModel(src, options = {}) {
     })
   } catch (error) {
     throw normalizeModelError(error, src)
+  } finally {
+    // KTX2 is configured per renderer/load; Draco is application-owned.
+    loader?.ktx2Loader?.dispose()
   }
 }

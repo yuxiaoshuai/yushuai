@@ -1,234 +1,107 @@
 <template>
-  <div
-    v-if="caseItem"
-    class="case-screen-host"
-    :class="{ 'is-scroll-screen': isScrollScreen }"
-  >
-    <RouterLink class="screen-back" to="/demo">返回案例</RouterLink>
-
-    <div
-      v-if="currentScreenComponent"
-      class="screen-viewport"
-      :class="{ 'is-wheel-expanded': lightOn }"
-    >
+  <section class="case-screen-host" :class="{ 'is-game-screen': caseItem?.gameId }" :aria-label="caseItem?.title || '案例展示'">
+    <div v-if="currentScreenComponent" class="screen-viewport">
       <component
         :is="currentScreenComponent"
-        ref="screenRef"
+        :key="caseItem.id"
         :case-item="caseItem"
-        :light-on="lightOn"
-        :active-model="activeModel"
+        :light-on="true"
       />
     </div>
 
-    <div v-else class="missing-screen">
+    <div v-else class="missing-screen" :aria-busy="isLoading">
       <div>
-        <p>大屏组件未配置</p>
+        <p>{{ isLoading ? '正在加载案例…' : loadError ? '案例加载失败，请重试' : caseItem ? '大屏组件未配置' : '案例不存在' }}</p>
+        <button v-if="loadError" class="screen-retry" type="button" @click="reloadFailedScreen">重新加载页面</button>
         <RouterLink class="screen-back-inline" to="/demo">返回案例列表</RouterLink>
       </div>
     </div>
-
-    <CyberWheel
-      :items="caseWheelItems"
-      :config="wheelConfig"
-      :active-key="currentCaseId"
-      :light-on="lightOn"
-      storage-key="yushuai-case-screen-wheel"
-      :position="wheelPosition"
-      @select="handleSelect"
-      @preview="handlePreview"
-      @request-load="handleRequestLoad"
-      @light-change="handleLightChange"
-      @update:light-on="handleLightChange"
-    />
-  </div>
-
-  <div v-else class="missing-screen">
-    <div>
-      <p>案例不存在</p>
-      <RouterLink class="screen-back-inline" to="/demo">返回案例列表</RouterLink>
-    </div>
-  </div>
+  </section>
 </template>
 
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import CyberWheel from '@/components/CyberWheel/CyberWheel.vue'
-import { cases, findCase } from './caseData'
-import FactoryRayInspectionCaseScreen from './screens/FactoryRayInspectionCaseScreen.vue'
-import ModelViewerCaseScreen from './screens/ModelViewerCaseScreen.vue'
-import RobotScrollShowcase from './screens/RobotScrollShowcase.vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
+import { findCase } from './caseData'
 
-const screenComponents = {
-  FactoryRayInspectionCaseScreen,
-  ModelViewerCaseScreen,
-  RobotScrollShowcase,
+const screenLoaders = {
+  FaceMorphCaseScreen: () => import('./screens/FaceMorphCaseScreen.vue'),
+  SmartCommunityCaseScreen: () => import('./screens/SmartCommunityCaseScreen.vue'),
+  FactoryRayInspectionCaseScreen: () => import('./screens/FactoryRayInspectionCaseScreen.vue'),
+  ModelViewerCaseScreen: () => import('./screens/ModelViewerCaseScreen.vue'),
+  RobotScrollShowcase: () => import('./screens/RobotScrollShowcase.vue'),
+  TankBattlePage: () => import('../../../games/tank/TankBattlePage.vue'),
 }
 
+const props = defineProps({ caseId: { type: String, default: '' } })
 const route = useRoute()
-const router = useRouter()
-const screenRef = ref(null)
-const lightOn = ref(true)
-const activeModel = ref(null)
+const caseItem = computed(() => findCase(props.caseId || route.params.caseId))
+const currentScreenComponent = shallowRef(null)
+const isLoading = ref(false)
+const loadError = ref(false)
+let loadId = 0
 
-const currentCaseId = computed(() => String(route.params.caseId || ''))
-const caseItem = computed(() => findCase(currentCaseId.value))
-const currentScreenComponent = computed(() => {
-  if (!caseItem.value?.screenKey) return null
-  return screenComponents[caseItem.value.screenKey] || null
-})
-const isScrollScreen = computed(() => caseItem.value?.screenMode === 'scroll')
-
-const caseWheelItems = computed(() => cases.map((item, index) => ({
-  key: item.id,
-  label: item.wheelLabel || item.title,
-  path: item.routePath || `/demo/${item.id}`,
-  routePath: item.routePath || `/demo/${item.id}`,
-  colorIndex: index,
-  meta: {
-    caseItem: item,
-    screenKey: item.screenKey,
-  },
-})))
-
-const wheelConfig = computed(() => ({
-  defaultKey: currentCaseId.value,
-  loadingMode: 'confirm',
-  wakeupDelay: 500,
-  wheelThreshold: 40,
-  snapDuration: 450,
-  lightIntensity: 'standard',
-}))
-
-const wheelPosition = {
-  left: '30px',
-  top: '50%',
-  transform: 'translate(0, -50%)',
-  zIndex: 70,
-}
-
-watch(
-  () => [caseItem.value?.id, lightOn.value],
-  async () => {
-    await nextTick()
-    screenRef.value?.setLightEnabled?.(lightOn.value)
-  },
-  { immediate: true },
-)
-
-function handleSelect(payload) {
-  activeModel.value = payload
-}
-
-function handleLightChange(value) {
-  lightOn.value = Boolean(value)
-  screenRef.value?.setLightEnabled?.(lightOn.value)
-}
-
-async function handleRequestLoad(payload) {
-  activeModel.value = payload
-  const routePath = payload.routePath || `/demo/${payload.key}`
+// Native ES modules reuse successful imports. Only the selected screen and its
+// dependencies are fetched; no screen instances survive route changes.
+async function loadScreen() {
+  const id = ++loadId
+  const loader = screenLoaders[caseItem.value?.screenKey]
+  currentScreenComponent.value = null
+  loadError.value = false
+  isLoading.value = Boolean(loader)
+  if (!loader) return
 
   try {
-    if (route.path !== routePath) {
-      await router.push(routePath)
-    }
+    const module = await loader()
+    if (id === loadId) currentScreenComponent.value = module.default
   } catch (error) {
-    // Duplicate navigations or interrupted route updates should not break the screen.
+    if (id === loadId) {
+      loadError.value = true
+      console.error('Unable to load case screen:', error)
+    }
+  } finally {
+    if (id === loadId) isLoading.value = false
   }
-
-  await nextTick()
-  screenRef.value?.loadModel?.(payload)
 }
 
-function handlePreview(payload) {
-  activeModel.value = payload
-
-  if (typeof screenRef.value?.previewCase === 'function') {
-    screenRef.value.previewCase(payload.key)
-    return
-  }
-
-  screenRef.value?.previewModel?.(payload)
+function reloadFailedScreen() {
+  // A failed dynamic module can remain in the browser's module map. Reload
+  // only for this recovery action; normal case navigation stays within the SPA.
+  window.location.reload()
 }
+
+watch(() => caseItem.value?.id, loadScreen, { immediate: true })
+onBeforeUnmount(() => { loadId += 1 })
 </script>
 
 <style scoped>
-.case-screen-host {
+.case-screen-host,
+.screen-viewport {
   position: relative;
-  height: 100vh;
-  max-height: 100vh;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: #08080c;
-}
-
-.case-screen-host.is-scroll-screen {
-  height: auto;
-  max-height: none;
-  min-height: 100vh;
-  overflow: visible;
-}
-
-.screen-viewport {
-  width: 100vw;
-  height: 100vh;
-  max-height: 100vh;
-  margin-left: 0;
-  overflow: hidden;
-  transition:
-    width 0.48s cubic-bezier(0.22, 1, 0.36, 1),
-    margin-left 0.48s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.case-screen-host.is-scroll-screen .screen-viewport {
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  max-height: none;
-  min-height: 100vh;
-  overflow: visible;
-}
-
-.screen-viewport.is-wheel-expanded {
-  width: max(0px, calc(100vw - 460px));
-  margin-left: 460px;
-}
-
-.case-screen-host.is-scroll-screen .screen-viewport.is-wheel-expanded {
-  width: max(0px, calc(100% - 460px));
-  min-width: 0;
-}
-
-.screen-back {
-  position: fixed;
-  left: 18px;
-  top: 18px;
-  z-index: 90;
-  padding: 8px 12px;
-  border: 1px solid rgba(230, 237, 243, 0.16);
-  border-radius: 8px;
-  background: rgba(15, 15, 22, 0.72);
-  color: rgba(230, 237, 243, 0.76);
-  text-decoration: none;
-  backdrop-filter: blur(8px);
-}
-
-.screen-back:hover {
-  border-color: rgba(255, 211, 90, 0.52);
-  color: #fff;
 }
 
 .missing-screen {
   display: grid;
-  height: 100vh;
-  max-height: 100vh;
+  width: 100%;
+  height: 100%;
   min-height: 0;
   place-items: center;
-  overflow: hidden;
   background: #08080c;
   color: #fff;
   text-align: center;
+}
+
+.case-screen-host.is-game-screen,
+.is-game-screen .screen-viewport {
+  height: 100%;
+  overflow: visible;
+  background: transparent;
 }
 
 .missing-screen p {
@@ -241,10 +114,14 @@ function handlePreview(payload) {
   color: #40b4ff;
 }
 
-@media (max-width: 900px) {
-  .case-screen-host.is-scroll-screen .screen-viewport.is-wheel-expanded {
-    width: 100%;
-    margin-left: 0;
-  }
+.screen-retry {
+  margin-right: 16px;
+  padding: 6px 12px;
+  border: 1px solid #40b4ff;
+  border-radius: 6px;
+  background: transparent;
+  color: #40b4ff;
+  font: inherit;
+  cursor: pointer;
 }
 </style>

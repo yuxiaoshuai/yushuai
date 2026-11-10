@@ -394,19 +394,19 @@ function algorithmLabel(value) {
   padding: 0 10px;
   border: 1px solid rgba(125, 232, 255, 0.16);
   border-radius: 8px;
-  background: rgba(8, 12, 24, 0.48);
-  color: rgba(230, 237, 243, 0.62);
+  background: var(--site-breadcrumb-background, rgba(8, 12, 24, 0.48));
+  color: var(--site-breadcrumb-text, rgba(230, 237, 243, 0.62));
   font-size: 13px;
   backdrop-filter: blur(12px);
 }
 
 .breadcrumb a {
-  color: rgba(125, 232, 255, 0.9);
+  color: var(--site-breadcrumb-link, rgba(125, 232, 255, 0.9));
   text-decoration: none;
 }
 
 .breadcrumb a:hover {
-  color: #b9f6ff;
+  color: var(--site-breadcrumb-hover, #b9f6ff);
 }
 
 .compressor-head {
@@ -415,7 +415,7 @@ function algorithmLabel(value) {
 
 .compressor-head h1 {
   margin: 0;
-  color: #f5f7fb;
+  color: var(--site-heading, #f5f7fb);
   font-size: 34px;
   line-height: 1.15;
 }

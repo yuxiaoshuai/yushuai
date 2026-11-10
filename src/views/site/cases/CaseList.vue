@@ -12,13 +12,25 @@
           v-for="item in group.cases"
           :key="item.id"
           class="case-card"
-          :to="{ name: 'CaseScreen', params: { caseId: item.id } }"
+          :to="item.routePath || { name: 'CaseScreen', params: { caseId: item.id } }"
           :style="{ '--card-accent': item.accent }"
         >
           <div class="case-thumb" :class="`case-thumb--${item.visual}`" aria-hidden="true">
-            <div class="thumb-grid"></div>
-            <div class="thumb-object"></div>
-            <div class="thumb-object thumb-object-secondary"></div>
+            <img
+              v-if="item.thumbnail"
+              class="case-preview"
+              :src="item.thumbnail"
+              alt=""
+              width="640"
+              height="400"
+              loading="lazy"
+              decoding="async"
+            />
+            <template v-else>
+              <div class="thumb-grid"></div>
+              <div class="thumb-object"></div>
+              <div class="thumb-object thumb-object-secondary"></div>
+            </template>
           </div>
 
           <div class="case-title-row">
@@ -42,7 +54,7 @@ import { caseGroups } from './caseData'
   min-height: calc(100vh - 70px - 145px);
   width: 100%;
   background: transparent;
-  color: #fff;
+  color: var(--site-text, #fff);
 }
 
 .case-group + .case-group {
@@ -51,7 +63,7 @@ import { caseGroups } from './caseData'
 
 .case-group h2 {
   margin: 0 0 10px;
-  color: #f5f7fb;
+  color: var(--site-heading, #f5f7fb);
   font-size: 22px;
   font-weight: 800;
   line-height: 1.2;
@@ -86,6 +98,13 @@ import { caseGroups } from './caseData'
   filter: brightness(1.06);
 }
 
+.case-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .case-title-row {
   display: flex;
   align-items: center;
@@ -95,7 +114,7 @@ import { caseGroups } from './caseData'
 
 .case-title-row h3 {
   margin: 0;
-  color: #f5f7fb;
+  color: var(--site-heading, #f5f7fb);
   font-size: 16px;
   font-weight: 800;
   line-height: 1.25;
@@ -116,7 +135,7 @@ import { caseGroups } from './caseData'
 .case-summary {
   margin: 3px 0 0;
   overflow: hidden;
-  color: rgba(230, 237, 243, 0.68);
+  color: var(--site-muted, rgba(230, 237, 243, 0.68));
   font-size: 14px;
   line-height: 1.45;
   text-overflow: ellipsis;
@@ -395,6 +414,34 @@ import { caseGroups } from './caseData'
   background: #e4eb5c;
   transform: skewY(-18deg);
   box-shadow: -84px 18px 0 -4px #f1f5f9, -42px 35px 0 -6px #f1f5f9, 48px 28px 0 -3px #f1f5f9;
+}
+
+.case-thumb--tank {
+  background: var(--site-border, #1f1f2e);
+}
+
+.case-thumb--tank .thumb-object {
+  left: 40%;
+  top: 32%;
+  width: 20%;
+  height: 40%;
+  border-radius: 5px;
+  background: #648671;
+  box-shadow: -11px 0 0 #485e51, 11px 0 0 #485e51;
+}
+
+.case-thumb--tank .thumb-object::after {
+  content: '';
+  position: absolute;
+  left: 43%;
+  top: -40%;
+  width: 14%;
+  height: 65%;
+  background: #648671;
+}
+
+.case-thumb--tank .thumb-object-secondary {
+  display: none;
 }
 
 @media (max-width: 1200px) {

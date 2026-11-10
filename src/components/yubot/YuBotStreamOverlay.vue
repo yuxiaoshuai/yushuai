@@ -3,9 +3,12 @@
     ref="rootRef"
     class="yubot-stream-overlay"
     :class="{ 'is-interactive': interactive }"
-    aria-hidden="true"
   >
     <div ref="containerRef" class="yubot-stream-overlay__canvas"></div>
+    <div v-if="loadError" class="yubot-stream-overlay__error" role="alert">
+      <span>模型加载失败，请检查网络后重试。</span>
+      <button type="button" @click.stop="retryLoading">重新加载</button>
+    </div>
     <div class="yubot-stream-overlay__action">
       <button
         class="yubot-stream-overlay__enter"
@@ -22,15 +25,18 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { getSharedDRACOLoader } from '@/utils/modelKit/loaders/sharedDRACOLoader'
+import { createStagePrefetch } from '@/utils/modelKit/loaders/stagePrefetch'
+import { createModelDiagnostics } from '@/utils/modelKit/performance/modelDiagnostics'
 
 const props = defineProps({
   modelBasePath: {
     type: String,
-    default: '/models/yubot/stream',
+    default: `${import.meta.env.BASE_URL}models/yubot/stream`,
   },
   enabled: {
     type: Boolean,
@@ -43,11 +49,13 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['stage-change', 'loaded', 'error'])
+const router = useRouter()
 
 const rootRef = ref(null)
 const containerRef = ref(null)
 const interactive = ref(false)
 const enterButtonVisible = ref(false)
+const loadError = ref(false)
 
 const STAGES = computed(() => [
   {
@@ -106,7 +114,11 @@ let renderer = null
 let controls = null
 let robotRoot = null
 let loader = null
-let dracoLoader = null
+let stagePrefetch = null
+let diagnostics = null
+let firstRenderPending = false
+let completeRenderPending = false
+let presentationReadyAt = null
 let resizeObserver = null
 let animationFrameId = null
 let currentCameraTween = null
@@ -120,16 +132,21 @@ let userControlReady = false
 let enterButtonTimerId = null
 
 const transientFrameIds = new Set()
+const pendingWaits = new Map()
 
 function init() {
   if (initialized || !containerRef.value) return
   disposed = false
-  initThree()
-  initResizeObserver()
-  animate()
-
-  if (props.autoStart) {
-    startLoading()
+  diagnostics = createModelDiagnostics('yubot')
+  try {
+    initThree()
+    initResizeObserver()
+    animate()
+    if (props.autoStart) startLoading()
+  } catch (error) {
+    dispose()
+    loadError.value = true
+    emit('error', error)
   }
 }
 
@@ -138,9 +155,8 @@ function initThree() {
   initRenderer()
   initControls()
   loader = new GLTFLoader()
-  dracoLoader = new DRACOLoader()
-  dracoLoader.setDecoderPath('/draco/')
-  loader.setDRACOLoader(dracoLoader)
+  loader.setDRACOLoader(getSharedDRACOLoader())
+  diagnostics?.mark('scene-ready')
   initialized = true
   resize()
 }
@@ -217,31 +233,58 @@ async function startLoading() {
   if (!loader || !robotRoot) return
 
   const runId = ++loadingRunId
+  stagePrefetch?.cancel()
+  cancelWaits()
+  loadError.value = false
+  firstRenderPending = false
+  completeRenderPending = false
+  presentationReadyAt = null
   hideEnterPlanetButton()
   clearRobotRoot()
   faceFx = null
   accentFx = null
   lockUserControl()
+  robotRoot.scale.setScalar(0.045)
   camera.position.set(0, 1.32, 2.15)
   controls.target.set(0, 1.22, 0)
   startCurvedCameraPullback(5600)
 
   try {
     const stages = STAGES.value
+    const runLoader = loader
+    const runDiagnostics = diagnostics
+    runDiagnostics?.mark('decoder-preload-start')
+    // preload() starts fetching decoder files; it is not a readiness Promise.
+    getSharedDRACOLoader().preload()
+    const prefetch = createStagePrefetch(stages, async (stage, index) => {
+      runDiagnostics?.mark(`stage-${index + 1}-load-start`)
+      const gltf = await runLoader.loadAsync(stage.url)
+      runDiagnostics?.mark(`stage-${index + 1}-load-ready`)
+      return gltf
+    }, (gltf) => disposeObject(gltf.scene))
+    stagePrefetch = prefetch
     for (let index = 0; index < stages.length; index += 1) {
       if (runId !== loadingRunId || disposed) return
 
       const stage = stages[index]
       emit('stage-change', { stage, index, state: 'active' })
-      const gltf = await loadGLTF(stage.url)
+      const gltf = await prefetch.take(index)
+      if (!gltf) return
       if (runId !== loadingRunId || disposed) {
         disposeObject(gltf.scene)
         return
       }
 
+      // Do not compete with stage 1. Once it is ready, prepare only the next
+      // stage while this stage's existing reveal/pause is playing.
+      prefetch.prepare(index + 1)
+
       processLoadedScene(gltf, stage.key, stage.appear || 420, runId)
+      if (index === 0) firstRenderPending = true
 
       if (index === stages.length - 1) {
+        completeRenderPending = true
+        presentationReadyAt = performance.now() + Math.max(stage.appear || 420, 960)
         addPostLoadAccentLineGlows(80)
         tweenRobotScale(0.0415, 820, runId)
         unlockUserControl({ keepAutoCamera: true })
@@ -253,6 +296,8 @@ async function startLoading() {
         await wait(1040)
       }
 
+      if (runId !== loadingRunId || disposed) return
+
       emit('stage-change', { stage, index, state: 'done' })
       if (stage.pause) {
         await wait(stage.pause)
@@ -260,9 +305,26 @@ async function startLoading() {
     }
   } catch (error) {
     if (runId === loadingRunId && !disposed) {
+      loadError.value = true
+      cameraPathTween = null
+      currentCameraTween = null
+      hideEnterPlanetButton()
+      diagnostics?.mark('error')
       emit('error', error)
     }
+  } finally {
+    if (runId === loadingRunId) {
+      stagePrefetch?.cancel()
+      stagePrefetch = null
+    }
   }
+}
+
+function retryLoading() {
+  loadError.value = false
+  if (!initialized) return init()
+  diagnostics = createModelDiagnostics('yubot-retry')
+  startLoading()
 }
 
 function hideEnterPlanetButton() {
@@ -291,13 +353,7 @@ function scheduleEnterPlanetButton(delay = 960, runId = loadingRunId) {
 }
 
 function handleEnterPlanet() {
-  window.location.assign('/demo')
-}
-
-function loadGLTF(url) {
-  return new Promise((resolve, reject) => {
-    loader.load(url, resolve, undefined, reject)
-  })
+  router.push('/demo')
 }
 
 function processLoadedScene(gltf, stageKey, appearDuration = 420, runId = loadingRunId) {
@@ -1252,6 +1308,18 @@ function animate(now = performance.now()) {
 
   if (controls) controls.update()
   renderer.render(scene, camera)
+  if (firstRenderPending) {
+    diagnostics?.mark('first-render')
+    firstRenderPending = false
+  }
+  if (completeRenderPending) {
+    diagnostics?.mark('all-parts-render')
+    completeRenderPending = false
+  }
+  if (presentationReadyAt !== null && now >= presentationReadyAt && !cameraPathTween) {
+    diagnostics?.mark('presentation-ready')
+    presentationReadyAt = null
+  }
   animationFrameId = window.requestAnimationFrame(animate)
 }
 
@@ -1269,6 +1337,12 @@ function clearRobotRoot() {
 function dispose() {
   loadingRunId += 1
   disposed = true
+  stagePrefetch?.cancel()
+  stagePrefetch = null
+  cancelWaits()
+  firstRenderPending = false
+  completeRenderPending = false
+  presentationReadyAt = null
   initialized = false
   userControlReady = false
   interactive.value = false
@@ -1303,11 +1377,6 @@ function dispose() {
   cameraPathTween = null
   loader = null
   accentFx = null
-
-  if (dracoLoader) {
-    dracoLoader.dispose()
-    dracoLoader = null
-  }
 
   if (renderer) {
     const canvas = renderer.domElement
@@ -1361,8 +1430,20 @@ function cancelTransientFrames() {
 
 function wait(ms) {
   return new Promise((resolve) => {
-    window.setTimeout(resolve, ms)
+    const id = window.setTimeout(() => {
+      pendingWaits.delete(id)
+      resolve()
+    }, ms)
+    pendingWaits.set(id, resolve)
   })
+}
+
+function cancelWaits() {
+  for (const [id, resolve] of pendingWaits) {
+    window.clearTimeout(id)
+    resolve()
+  }
+  pendingWaits.clear()
 }
 
 function cubicBezier(p0, p1, p2, p3, t) {
@@ -1430,6 +1511,23 @@ defineExpose({
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.yubot-stream-overlay__error {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 18px;
+  border-radius: 12px;
+  color: #ebfaff;
+  background: #11121a;
+  pointer-events: auto;
+}
+
+.yubot-stream-overlay__error button {
+  margin-left: 12px;
+  cursor: pointer;
 }
 
 .yubot-stream-overlay__action {

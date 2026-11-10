@@ -11,6 +11,7 @@ import { fitModelToView } from './scene/fitModelToView'
 import { optimizeModel } from './performance/optimizeModel'
 import { resizeRenderer } from './performance/resizeRenderer'
 import { createVisibilityController } from './performance/visibilityController'
+import { createModelDiagnostics } from './performance/modelDiagnostics'
 
 function mergeViewerOptions(options) {
   const registryConfig = options.modelId ? modelRegistry[options.modelId] || {} : {}
@@ -101,6 +102,7 @@ export function createModelViewer(options = {}) {
     controls.addEventListener('change', renderOnce)
   } catch (error) {
     const webglError = new Error(`WebGL init failed. ${error?.message || error}`)
+    dispose()
     config.onError?.(webglError)
     viewer.ready = Promise.reject(webglError)
     return viewer
@@ -170,9 +172,12 @@ export function createModelViewer(options = {}) {
   async function loadModel() {
     if (loadingStarted || disposed) return viewer
     loadingStarted = true
+    const diagnostics = createModelDiagnostics('viewer')
+    diagnostics.mark('renderer-ready')
 
     try {
-      loadedModel = await loadGLTFModel(config.src, {
+      diagnostics.mark('load-start')
+      const result = await loadGLTFModel(config.src, {
         ...(config.performance || {}),
         cache: config.performance?.cache ?? false,
         onStart: config.onStart,
@@ -182,9 +187,11 @@ export function createModelViewer(options = {}) {
       })
 
       if (disposed) {
-        loadedModel.dispose?.()
+        result.dispose?.()
         return viewer
       }
+      loadedModel = result
+      diagnostics.mark('model-ready')
 
       viewer.model = loadedModel.scene
       viewer.animations = loadedModel.animations
@@ -218,8 +225,11 @@ export function createModelViewer(options = {}) {
       })
 
       renderOnce()
+      diagnostics.mark('first-frame')
       if (currentAnimation) startRendering()
     } catch (error) {
+      if (disposed) return viewer
+      diagnostics.mark('error')
       const modelError = error instanceof Error ? error : new Error(String(error))
       config.onError?.(modelError)
     }
@@ -257,6 +267,7 @@ export function createModelViewer(options = {}) {
   }
 
   function dispose() {
+    if (disposed) return
     disposed = true
     stopRendering()
     unbindResize()

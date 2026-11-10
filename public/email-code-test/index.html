@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>邮箱验证码 · 联调演示</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        color: #182c42;
+        background: #f4f8fc;
+        font-synthesis: none;
+      }
+
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+
+      body {
+        min-width: 280px;
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        padding: 40px 20px;
+        background:
+          radial-gradient(ellipse at 15% 15%, #dfeeff 0, transparent 48%),
+          radial-gradient(ellipse at 90% 90%, #e0f5f0 0, transparent 45%),
+          #f4f8fc;
+      }
+
+      main { width: min(100%, 480px); }
+      .intro { margin: 0 0 20px; color: #60738a; font-size: 13px; line-height: 1.7; text-align: center; }
+
+      .card {
+        padding: 34px;
+        border: 1px solid #e3eaf2;
+        border-radius: 22px;
+        background: #fff;
+        box-shadow: 0 20px 65px -25px rgb(40 77 117 / 22%);
+      }
+
+      .mail-icon {
+        display: grid;
+        place-items: center;
+        width: 52px;
+        height: 52px;
+        margin-bottom: 22px;
+        border: 1px solid #d6e6ff;
+        border-radius: 16px;
+        background: #edf5ff;
+        color: #3273df;
+      }
+
+      .mail-icon svg { width: 26px; height: 26px; }
+      h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.6px; }
+      .subtitle { margin: 10px 0 28px; color: #6b7c90; font-size: 14px; line-height: 1.7; }
+      .field + .field { margin-top: 24px; }
+      label { display: block; margin-bottom: 9px; font-size: 14px; font-weight: 600; }
+      .email-row { display: grid; grid-template-columns: minmax(0, 1fr) 136px; gap: 10px; }
+
+      input {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        height: 46px;
+        padding: 0 13px;
+        border: 1px solid #dbe3ed;
+        border-radius: 10px;
+        outline: none;
+        background: #fcfdff;
+        color: #182c42;
+        font: inherit;
+        font-size: 14px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+      }
+
+      input::placeholder { color: #96a4b5; opacity: 1; }
+      input:focus { border-color: #568de6; box-shadow: 0 0 0 3px #edf3ff; }
+      input[aria-invalid="true"] { border-color: #dc6666; }
+      input[readonly] { background: #f6f8fb; }
+
+      #verification-code {
+        height: 54px;
+        padding-left: 0.45em;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 24px;
+        letter-spacing: 0.45em;
+        text-align: center;
+      }
+
+      #verification-code::placeholder { font-size: 22px; color: #bcc8d6; }
+      .field-hint { margin: 9px 0 0; color: #7d8c9e; font-size: 12px; line-height: 1.6; }
+
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 46px;
+        padding: 0 12px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.2s, opacity 0.2s;
+      }
+
+      button:focus-visible { outline: 3px solid #a6c9ff; outline-offset: 3px; }
+      button:disabled { cursor: not-allowed; }
+      .send-button { border-color: #d6e5ff; background: #edf4ff; color: #326dce; }
+      .send-button:hover:not(:disabled) { background: #e0ecff; }
+      .send-button:disabled { border-color: #e7ecf3; background: #f4f6f9; color: #8998ab; }
+      .verify-button { width: 100%; margin-top: 26px; background: #3273df; color: #fff; font-size: 15px; }
+      .verify-button:hover:not(:disabled) { background: #2563c7; }
+      .verify-button:disabled { opacity: 0.6; }
+
+      button[data-loading="true"]::before {
+        content: "";
+        width: 13px;
+        height: 13px;
+        flex: 0 0 auto;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+
+      .feedback {
+        margin-top: 18px;
+        padding: 12px 14px;
+        border: 1px solid;
+        border-radius: 10px;
+        font-size: 13px;
+        line-height: 1.7;
+        overflow-wrap: anywhere;
+      }
+
+      .feedback.success { border-color: #bce6cf; background: #effaf4; color: #187743; }
+      .feedback.error { border-color: #f1caca; background: #fff3f3; color: #b83d3d; }
+      .help { margin: 22px 0 0; color: #7b899a; font-size: 12px; line-height: 1.8; text-align: center; }
+
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { button[data-loading="true"]::before { animation: none; } }
+      @media (max-width: 400px) {
+        body { padding: 28px 16px; }
+        .card { padding: 26px 22px; border-radius: 18px; }
+        h1 { font-size: 24px; }
+        .email-row { grid-template-columns: minmax(0, 1fr); }
+        .intro { font-size: 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="intro">演示：邮箱验证码发送与校验</p>
+      <section class="card" aria-labelledby="page-title">
+        <div class="mail-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="m4 7 8 6 8-6" />
+          </svg>
+        </div>
+        <h1 id="page-title">验证你的邮箱</h1>
+        <p class="subtitle">输入邮箱获取验证码，再填写收到的 6 位数字。</p>
+
+        <form id="email-code-form" novalidate>
+          <div class="field">
+            <label for="email">邮箱地址</label>
+            <div class="email-row">
+              <input id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" maxlength="254" spellcheck="false" autocapitalize="none" aria-describedby="email-hint" required autofocus />
+              <button id="send-button" class="send-button" type="button">获取验证码</button>
+            </div>
+            <p id="email-hint" class="field-hint">未收到邮件时，请检查垃圾邮件文件夹。</p>
+          </div>
+
+          <div class="field">
+            <label for="verification-code">邮箱验证码</label>
+            <input id="verification-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="6" pattern="[0-9]{6}" aria-describedby="code-hint" required />
+            <p id="code-hint" class="field-hint">请输入邮件中的 6 位数字，支持粘贴。</p>
+          </div>
+
+          <button id="verify-button" class="verify-button" type="submit">提交验证</button>
+          <div id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+        </form>
+      </section>
+      <p class="help">发送成功后需等待 60 秒才能重新获取验证码。</p>
+    </main>
+
+    <script>
+      const BASE_URL = 'http://localhost:8080';
+
+      (() => {
+        'use strict';
+
+        const REQUEST_TIMEOUT_MS = 15000;
+        const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
+        const form = document.getElementById('email-code-form');
+        const emailInput = document.getElementById('email');
+        const codeInput = document.getElementById('verification-code');
+        const sendButton = document.getElementById('send-button');
+        const verifyButton = document.getElementById('verify-button');
+        const feedback = document.getElementById('feedback');
+
+        let sending = false;
+        let verifying = false;
+        let hasSentCode = false;
+        let resendDeadline = 0;
+        let cooldownTimer = null;
+
+        function remainingSeconds() {
+          return Math.max(0, Math.ceil((resendDeadline - performance.now()) / 1000));
+        }
+
+        function updateControls() {
+          const busy = sending || verifying;
+          const remaining = remainingSeconds();
+          sendButton.disabled = busy || remaining > 0;
+          verifyButton.disabled = busy;
+          sendButton.dataset.loading = String(sending);
+          verifyButton.dataset.loading = String(verifying);
+          sendButton.setAttribute('aria-busy', String(sending));
+          verifyButton.setAttribute('aria-busy', String(verifying));
+          emailInput.readOnly = busy;
+          codeInput.readOnly = busy;
+          sendButton.textContent = sending ? '发送中…' : remaining > 0 ? `重新发送(${remaining}s)` : hasSentCode ? '重新发送' : '获取验证码';
+          verifyButton.textContent = verifying ? '验证中…' : '提交验证';
+
+          if (remaining === 0 && cooldownTimer !== null) {
+            clearInterval(cooldownTimer);
+            cooldownTimer = null;
+          }
+        }
+
+        function startCooldown() {
+          resendDeadline = performance.now() + 60000;
+          if (cooldownTimer !== null) clearInterval(cooldownTimer);
+          cooldownTimer = setInterval(updateControls, 250);
+          updateControls();
+        }
+
+        function showMessage(message, type) {
+          feedback.textContent = message;
+          feedback.className = `feedback ${type}`;
+          feedback.hidden = false;
+        }
+
+        function clearFeedback() {
+          feedback.hidden = true;
+          feedback.textContent = '';
+        }
+
+        function validateEmail() {
+          const email = emailInput.value.trim();
+          const valid = EMAIL_PATTERN.test(email) && !emailInput.validity.typeMismatch;
+          emailInput.setAttribute('aria-invalid', String(!valid));
+          if (!valid) {
+            showMessage(email ? '请输入有效的邮箱地址，例如 name@example.com。' : '请先填写邮箱地址。', 'error');
+            emailInput.focus();
+            return null;
+          }
+          emailInput.value = email;
+          return email;
+        }
+
+        async function postJson(path, body) {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+          try {
+            const response = await fetch(`${BASE_URL.replace(/\/$/, '')}${path}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify(body),
+              signal: controller.signal,
+            });
+
+            let data;
+            try {
+              data = await response.json();
+            } catch (error) {
+              if (controller.signal.aborted) throw error;
+              throw new Error(response.ok ? '服务器响应格式异常，请确认接口返回 JSON 数据。' : `请求失败（HTTP ${response.status}），请检查后端服务后重试。`);
+            }
+
+            if (!response.ok || data?.code !== 0) {
+              const message = typeof data?.msg === 'string' ? data.msg.trim() : '';
+              throw new Error(message || (response.status === 429 ? '请求过于频繁，请稍后重试。' : '请求未成功，请稍后重试。'));
+            }
+            return data;
+          } catch (error) {
+            if (controller.signal.aborted) throw new Error('请求超时，请检查后端服务和网络后重试。');
+            if (error instanceof TypeError) throw new Error(`无法连接后端，请确认 ${BASE_URL} 服务已启动、网络正常，并允许当前页面跨域访问。`);
+            throw error;
+          } finally {
+            clearTimeout(timeout);
+          }
+        }
+
+        async function sendCode() {
+          if (sending || verifying || remainingSeconds() > 0) return;
+          const email = validateEmail();
+          if (!email) return;
+
+          clearFeedback();
+          sending = true;
+          updateControls();
+          let sentSuccessfully = false;
+          try {
+            await postJson('/api/auth/email-code', { email });
+            hasSentCode = true;
+            startCooldown();
+            codeInput.value = '';
+            codeInput.removeAttribute('aria-invalid');
+            showMessage(`验证码已发送至 ${email}，请查收邮件。`, 'success');
+            sentSuccessfully = true;
+          } catch (error) {
+            showMessage(error.message || '发送失败，请稍后重试。', 'error');
+          } finally {
+            sending = false;
+            updateControls();
+            if (sentSuccessfully) codeInput.focus();
+          }
+        }
+
+        async function verifyCode(event) {
+          event.preventDefault();
+          if (sending || verifying) return;
+          const email = validateEmail();
+          if (!email) return;
+
+          const code = codeInput.value;
+          if (!/^[0-9]{6}$/.test(code)) {
+            codeInput.setAttribute('aria-invalid', 'true');
+            showMessage('请输入完整的 6 位数字验证码。', 'error');
+            codeInput.focus();
+            return;
+          }
+
+          codeInput.removeAttribute('aria-invalid');
+          clearFeedback();
+          verifying = true;
+          updateControls();
+          try {
+            await postJson('/api/auth/email-code/verify', { email, code });
+            showMessage('验证通过 ✔', 'success');
+          } catch (error) {
+            showMessage(error.message || '验证失败，请稍后重试。', 'error');
+          } finally {
+            verifying = false;
+            updateControls();
+          }
+        }
+
+        function normalizeCode() {
+          codeInput.value = codeInput.value.replace(/\D/g, '').slice(0, 6);
+          codeInput.removeAttribute('aria-invalid');
+          clearFeedback();
+        }
+
+        emailInput.addEventListener('input', () => {
+          emailInput.removeAttribute('aria-invalid');
+          clearFeedback();
+        });
+        codeInput.addEventListener('input', normalizeCode);
+        codeInput.addEventListener('paste', event => {
+          if (codeInput.readOnly || !event.clipboardData) return;
+          event.preventDefault();
+          const digits = event.clipboardData.getData('text').replace(/\D/g, '');
+          codeInput.setRangeText(digits, codeInput.selectionStart, codeInput.selectionEnd, 'end');
+          normalizeCode();
+        });
+        sendButton.addEventListener('click', sendCode);
+        form.addEventListener('submit', verifyCode);
+        document.addEventListener('visibilitychange', updateControls);
+        window.addEventListener('focus', updateControls);
+        updateControls();
+      })();
+    </script>
+  </body>
+</html>

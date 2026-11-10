@@ -1,36 +1,69 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { authorDestination, refreshAuthorAccess } from '@/blog/data/access.js'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (!to.path.startsWith('/blog')) return false
+    if (savedPosition) return savedPosition
+    return to.path !== from.path ? { top: 0 } : false
+  },
   routes: [
     {
-      path: '/',
-      redirect: '/x',
-    },
-    
-    {
-      path: '/x',
-      name: 'YuBotStream',
-      component: () => import('@/views/site/YuBotStreamPage.vue'),
-      meta: { public: true, layout: 'blank' },
-    },
-    {
       path: '/demo',
+      alias: '/',
       name: 'Demo',
       component: () => import('@/views/site/cases/CaseList.vue'),
       meta: { public: true, siteTitle: '案例', siteSlug: 'demo' },
     },
     {
+      path: '/demo/tank-battle',
+      name: 'TankBattle',
+      component: () => import('@/views/site/cases/CaseScreenHost.vue'),
+      props: { caseId: 'tank-battle' },
+      meta: { public: true, layout: 'game', siteTitle: '坦克大战', siteSlug: 'demo' },
+    },
+    {
       path: '/demo/:caseId',
       name: 'CaseScreen',
       component: () => import('@/views/site/cases/CaseScreenHost.vue'),
-      meta: { public: true, layout: 'blank' },
+      meta: { public: true, layout: 'demo', siteTitle: '案例', siteSlug: 'demo' },
     },
     {
       path: '/blog',
       name: 'Blog',
-      component: () => import('@/components/UnderDevelopPage.vue'),
+      component: () => import('@/views/site/blog/BlogList.vue'),
       meta: { public: true, siteTitle: '博客', siteSlug: 'blog' },
+    },
+    {
+      path: '/blog/article/:slug',
+      name: 'BlogArticle',
+      component: () => import('@/views/site/blog/BlogArticle.vue'),
+      meta: { public: true, siteTitle: '博客', siteSlug: 'blog' },
+    },
+    {
+      path: '/blog/unlock',
+      name: 'BlogUnlock',
+      component: () => import('@/views/site/blog/BlogUnlock.vue'),
+      meta: { public: true, siteTitle: '管理验证', siteSlug: 'blog' },
+    },
+    {
+      path: '/blog/manage',
+      name: 'BlogManage',
+      component: () => import('@/views/site/blog/BlogManage.vue'),
+      meta: { public: true, blogAuthor: true, siteTitle: '文章管理', siteSlug: 'blog' },
+    },
+    {
+      path: '/blog/write',
+      name: 'BlogWrite',
+      component: () => import('@/views/site/blog/BlogWrite.vue'),
+      meta: { public: true, blogAuthor: true, siteTitle: '写文章', siteSlug: 'blog' },
+    },
+    {
+      path: '/blog/edit/:id',
+      name: 'BlogEdit',
+      component: () => import('@/views/site/blog/BlogWrite.vue'),
+      meta: { public: true, blogAuthor: true, siteTitle: '编辑文章', siteSlug: 'blog' },
     },
     {
       path: '/utils',
@@ -51,7 +84,7 @@ const router = createRouter({
     {
       path: '/about',
       name: 'About',
-      component: () => import('@/components/UnderDevelopPage.vue'),
+      component: () => import('@/views/site/about/AboutPage.vue'),
       meta: { public: true, siteTitle: '关于', siteSlug: 'about' },
     },
 
@@ -71,6 +104,11 @@ const router = createRouter({
       meta: { public: true },
     },
   ],
+})
+
+router.beforeEach(async to => {
+  if (!to.meta.blogAuthor) return true
+  return await refreshAuthorAccess({ force: true }) ? true : { name: 'BlogUnlock', query: { redirect: authorDestination(to.path) } }
 })
 
 export default router

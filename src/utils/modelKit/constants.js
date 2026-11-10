@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 
-export const MODEL_BASE_PATH = '/models/gltf/'
+export const MODEL_BASE_PATH = `${import.meta.env.BASE_URL}models/gltf/`
 
 export const DEFAULT_CAMERA_POSITION = [0, 1.2, 3]
 

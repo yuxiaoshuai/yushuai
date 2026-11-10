@@ -1,0 +1,9 @@
+.email-login-notification.el-notification {
+  --el-bg-color-overlay: #fff;
+  --el-notification-border-color: #e4e7ef;
+  --el-notification-title-color: #202735;
+  --el-notification-content-color: #667085;
+  width: min(330px, calc(100vw - 40px));
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgb(30 45 80 / 10%);
+}

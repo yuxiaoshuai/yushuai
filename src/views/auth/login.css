@@ -1,0 +1,49 @@
+.login-page {
+  --login-primary: #4e6af2;
+  --login-primary-hover: #405ce2;
+  --login-text: #202735;
+  --login-placeholder: #a0a7b5;
+  --login-border: #e4e7ef;
+  --login-control-height: 49px;
+  --login-control-radius: 9px;
+  --login-card-radius: 20px;
+  --login-card-padding: 39px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: #f7f8fb;
+  color: var(--login-text);
+  color-scheme: light;
+}
+
+.login-header { padding: 30px 40px; }
+.login-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--login-text); text-decoration: none; }
+.login-brand img { display: block; width: 32px; height: 32px; object-fit: contain; }
+.login-brand span { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+.login-brand:focus-visible { outline: 2px solid var(--login-primary); outline-offset: 6px; border-radius: 4px; }
+
+.login-main { display: grid; flex: 1; place-items: center; width: 100%; padding: 24px; }
+.login-card {
+  width: min(436px, 100%);
+  padding: var(--login-card-padding);
+  border: 1px solid #e9ecf3;
+  border-radius: var(--login-card-radius);
+  background: #fff;
+  box-shadow: 0 8px 32px rgb(30 45 80 / 4%);
+}
+
+.login-mail-icon { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 16px; background: #eff3ff; color: var(--login-primary); }
+.login-mail-icon .el-icon { font-size: 27px; }
+.login-title { margin: 0 0 30px; color: var(--login-text); font-size: 26px; font-weight: 600; line-height: 36px; text-align: center; }
+.login-footer { padding: 24px; color: #a0a7b5; font-size: 12px; line-height: 20px; text-align: center; }
+
+@media (max-width: 560px) {
+  .login-page { --login-card-padding: 28px; }
+  .login-header { padding: 24px; }
+  .login-brand span { font-size: 16px; }
+}
+
+@media (max-width: 360px) {
+  .login-page { --login-card-padding: 23px; }
+}

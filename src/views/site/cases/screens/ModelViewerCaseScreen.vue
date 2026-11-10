@@ -54,8 +54,9 @@ defineExpose({
 <style scoped>
 .case-screen {
   position: relative;
-  height: 100vh;
-  max-height: 100vh;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
   min-height: 0;
   overflow: hidden;
   background:
@@ -64,16 +65,18 @@ defineExpose({
 }
 
 .screen-shell {
-  width: min(calc(100% - 64px));
-  height: min(calc(100vh - 58px));
-  min-height: 420px;
-  margin: 0 auto;
-  padding-top: 58px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
   box-sizing: border-box;
 }
 
 .viewer {
   height: 100%;
+  min-height: 0;
+  border-radius: 0;
   border: 1px solid rgba(230, 237, 243, 0.12);
   background:
     linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
@@ -83,12 +86,4 @@ defineExpose({
   background-size: 40px 40px, 40px 40px, auto, auto;
 }
 
-@media (max-width: 720px) {
-  .screen-shell {
-    width: calc(100% - 28px);
-    height: calc(100vh - 92px);
-    min-height: 360px;
-    padding-top: 64px;
-  }
-}
 </style>
