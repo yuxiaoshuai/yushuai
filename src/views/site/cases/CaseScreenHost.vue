@@ -25,6 +25,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { findCase } from './caseData'
 
 const screenLoaders = {
+  OptimusCaseScreen: () => import('./screens/optimus/OptimusCaseScreen.vue'),
   FaceMorphCaseScreen: () => import('./screens/FaceMorphCaseScreen.vue'),
   SmartCommunityCaseScreen: () => import('./screens/SmartCommunityCaseScreen.vue'),
   FactoryRayInspectionCaseScreen: () => import('./screens/FactoryRayInspectionCaseScreen.vue'),
