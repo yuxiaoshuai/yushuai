@@ -1,5 +1,7 @@
 # threejs-obj-editor
 
+AI 协作规范：[AGENTS.md](./AGENTS.md)（提交信息和相关说明使用中文）。
+
 This template should help get you started developing with Vue 3 in Vite.
 
 ## Recommended IDE Setup
