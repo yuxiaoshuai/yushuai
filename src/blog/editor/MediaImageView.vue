@@ -34,10 +34,39 @@ watch(() => props.node.attrs.mediaId, async (id) => {
     if (active && sequence === loadSequence) loading.value = false
   }
 }, { immediate: true })
-onBeforeUnmount(() => { active = false; loadSequence++; release() })
-const style = computed(() => ({ width: `${props.node.attrs.displayWidth || 100}%` }))
+const resizePreview = ref(null)
+let cancelResize = () => {}
+const limitWidth = value => Math.max(20, Math.min(100, Math.round(value)))
+function startResize(event) {
+  if (event.button !== 0) return
+  cancelResize()
+  const handle = event.currentTarget
+  const figure = handle.closest('figure')
+  if (!figure) return
+  const initial = limitWidth(Number(props.node.attrs.displayWidth) || 100)
+  const pixelsPerPercent = figure.getBoundingClientRect().width / initial
+  if (!pixelsPerPercent) return
+  const startX = event.clientX, pointerId = event.pointerId
+  const direction = handle.dataset.side === 'left' ? -1 : 1
+  const factor = (props.node.attrs.align || 'center') === 'center' ? 2 : 1
+  let next = initial
+  const move = e => { if (e.pointerId === pointerId) { next = limitWidth(initial + direction * factor * (e.clientX - startX) / pixelsPerPercent); resizePreview.value = next } }
+  const cleanup = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); window.removeEventListener('blur', cleanup); window.removeEventListener('keydown', key); if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId); resizePreview.value = null; cancelResize = () => {} }
+  const end = e => { if (e.pointerId !== pointerId) return; const result = next; cleanup(); if (e.type === 'pointerup' && result !== initial) props.updateAttributes({ displayWidth: result }) }
+  const key = e => { if (e.key === 'Escape') { e.preventDefault(); cleanup() } }
+  cancelResize = cleanup
+  handle.setPointerCapture(pointerId)
+  window.addEventListener('pointermove', move)
+  window.addEventListener('pointerup', end)
+  window.addEventListener('pointercancel', end)
+  window.addEventListener('blur', cleanup)
+  window.addEventListener('keydown', key)
+}
+onBeforeUnmount(() => { cancelResize(); active = false; loadSequence++; release() })
+const style = computed(() => ({ width: `${resizePreview.value ?? props.node.attrs.displayWidth ?? 100}%` }))
 const placeholderStyle = computed(() => props.node.attrs.width && props.node.attrs.height ? { aspectRatio: `${props.node.attrs.width} / ${props.node.attrs.height}` } : {})
 const actions = () => props.editor.storage.mediaImage.actions
+function resizeImage(step) { props.updateAttributes({ displayWidth: Math.max(20, Math.min(100, (Number(props.node.attrs.displayWidth) || 100) + step)) }) }
 function settings() {
   draft.value = { alt: props.node.attrs.alt || '', caption: props.node.attrs.caption || '', align: props.node.attrs.align || 'center', displayWidth: props.node.attrs.displayWidth || 100 }
   settingsOpen.value = true
@@ -61,9 +90,14 @@ function remove() { actions()?.remove(props.getPos()) }
         <ElButton size="small" @click="remove">移除</ElButton>
       </div>
     </div>
-    <img v-else :src="source" :alt="node.attrs.alt || ''" :width="node.attrs.width" :height="node.attrs.height" draggable="false" @error="failure = '图片无法显示，请重新选择。'" />
+    <div v-else class="blog-image-frame">
+      <img :src="source" :alt="node.attrs.alt || ''" :width="node.attrs.width" :height="node.attrs.height" draggable="false" @error="failure = '图片无法显示，请重新选择。'" />
+      <button v-if="selected" type="button" class="blog-image-handle is-left" data-side="left" aria-label="调整图片宽度，拖动或使用左右方向键" @pointerdown.stop.prevent="startResize" @click.stop @keydown.left.prevent.stop="resizeImage(-1)" @keydown.right.prevent.stop="resizeImage(1)"></button>
+      <button v-if="selected" type="button" class="blog-image-handle is-right" data-side="right" aria-label="调整图片宽度，拖动或使用左右方向键" @pointerdown.stop.prevent="startResize" @click.stop @keydown.left.prevent.stop="resizeImage(-1)" @keydown.right.prevent.stop="resizeImage(1)"></button>
+      </div>
     <figcaption v-if="node.attrs.caption">{{ node.attrs.caption }}</figcaption>
     <div class="blog-image-actions">
+      <div v-if="source && !loading && !failure && node.attrs.state !== 'processing' && node.attrs.state !== 'error'" class="blog-image-resize" aria-label="调整图片宽度"><ElButton size="small" aria-label="缩小图片" :disabled="(Number(node.attrs.displayWidth) || 100) <= 20" @mousedown.prevent @click="resizeImage(-10)">−</ElButton><span>{{ resizePreview ?? node.attrs.displayWidth ?? 100 }}%</span><ElButton size="small" aria-label="放大图片" :disabled="(Number(node.attrs.displayWidth) || 100) >= 100" @mousedown.prevent @click="resizeImage(10)">+</ElButton></div>
       <ElButton size="small" @click="settings">图片设置</ElButton>
       <ElButton size="small" @click="actions()?.replace(getPos())">替换</ElButton>
       <ElButton size="small" @click="remove">删除</ElButton>
@@ -79,3 +113,15 @@ function remove() { actions()?.remove(props.getPos()) }
     </ElDialog>
   </NodeViewWrapper>
 </template>
+
+<style scoped>
+.blog-image-resize { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.blog-image-resize span { min-width: 3em; text-align: center; font-size: 12px; }
+.blog-image-frame { position: relative; line-height: 0; }
+.blog-image-frame img { display: block; width: 100%; height: auto; }
+.blog-image-handle { position: absolute; top: 50%; width: 18px; height: 18px; padding: 0; border: 2px solid #409eff; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0003; transform: translateY(-50%); cursor: ew-resize; touch-action: none; z-index: 2; }
+.blog-image-handle.is-left { left: -9px; }
+.blog-image-handle.is-right { right: -9px; }
+.blog-image-handle:hover, .blog-image-handle:focus-visible { background: #409eff; outline: 2px solid #fff; }
+[data-align="left"] .blog-image-handle.is-left, [data-align="right"] .blog-image-handle.is-right { display: none; }
+</style>

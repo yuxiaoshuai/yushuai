@@ -300,7 +300,7 @@ defineExpose({
     <EditorToolbar v-if="editor" :editor="editor" @images="chooseImages()" @media-text="chooseImages" />
     <input ref="picker" class="blog-image-input" type="file" :accept="MEDIA_LIMITS.accept" multiple aria-label="选择本地图片" @change="fileSelected" @cancel="pickerTarget = null" />
     <EditorContent :editor="editor" />
-    <p class="blog-editor-hint">支持粘贴或拖入 JPG、PNG、WebP 图片。</p>
+    <p class="blog-editor-hint">支持粘贴或拖入 JPG、PNG、WebP 图片。 · Ctrl/⌘ + S 保存草稿</p>
   </div>
 </template>
 
@@ -330,4 +330,8 @@ defineExpose({
   .blog-editor :deep(.blog-editable) { min-height: 360px; }
   .blog-editor :deep(.blog-media-text__content) { display: flex; flex-direction: column; gap: 0; }
 }
+.blog-editor :deep(.blog-editable) { box-sizing: border-box; min-height: max(440px, 50vh); padding: 24px clamp(20px, 4vw, 40px) 72px; border: 1px solid var(--el-border-color); border-radius: 12px; background: color-mix(in srgb, var(--el-text-color-primary) 3%, var(--el-bg-color)); line-height: 1.8; transition: border-color .2s, box-shadow .2s; }
+.blog-editor :deep(.blog-editable:focus) { border-color: var(--el-color-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 16%, transparent); }
+.blog-editor :deep(.blog-editable > p:first-child:last-child:has(> br.ProseMirror-trailingBreak:only-child)::before) { content: '开始写作…'; float: left; height: 0; color: var(--el-text-color-placeholder); pointer-events: none; }
+@media (max-width: 640px) { .blog-editor :deep(.blog-editable) { min-height: 360px; padding: 20px 20px 56px; } }
 </style>

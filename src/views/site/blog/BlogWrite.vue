@@ -1,6 +1,5 @@
 <template>
   <section class="blog-page blog-writing">
-    <LocalModeNotice/>
     <div v-if="loading" class="blog-muted">正在读取文章…</div>
     <ElResult v-else-if="loadError" icon="error" title="无法打开文章" :sub-title="loadError"><template #extra><ElButton @click="load">重试</ElButton><ElButton @click="router.push('/blog/manage')">文章管理</ElButton></template></ElResult>
     <template v-else>
@@ -30,7 +29,6 @@ import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElInput, ElButton, ElAlert, ElResult, ElMessage, ElMessageBox } from 'element-plus'
 import BlogEditor from '@/blog/editor/BlogEditor.vue'
-import LocalModeNotice from '@/blog/components/LocalModeNotice.vue'
 import ArticleSettings from '@/blog/components/ArticleSettings.vue'
 import TaxonomyManager from '@/blog/components/TaxonomyManager.vue'
 import ArticlePreview from '@/blog/components/ArticlePreview.vue'
@@ -175,4 +173,8 @@ load()
 
 <style scoped>
 .blog-writing{max-width:1080px;margin:auto;min-width:0}.writing-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:26px}.writing-bar .el-button+.el-button{margin-left:0}.save-status{font-size:13px;color:var(--site-muted);margin-right:auto;min-width:65px}.article-title-input{margin:12px 0 24px}.article-title-input :deep(.el-input__wrapper){box-shadow:none;background:transparent;padding:10px 0}.article-title-input :deep(.el-input__inner){font-size:clamp(24px,4vw,34px);font-weight:600;height:1.7em;color:var(--site-heading)}.word-count{text-align:right;font-size:13px;margin-top:16px}@media(max-width:600px){.writing-bar{gap:8px}.writing-bar .el-button{padding:8px 10px}.save-status{flex:1}.writing-bar .el-button:first-child{margin-right:0}}
+.writing-bar { padding-bottom: 16px; border-bottom: 1px solid var(--el-border-color); }
+.writing-bar :deep(.el-button) { min-height: 36px; }
+.article-title-input :deep(.el-input__wrapper) { border-bottom: 1px solid var(--el-border-color); border-radius: 0; transition: border-color .2s; }
+.article-title-input :deep(.el-input__wrapper.is-focus) { border-bottom-color: var(--el-color-primary); }
 </style>

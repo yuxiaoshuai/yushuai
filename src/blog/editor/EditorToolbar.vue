@@ -155,4 +155,8 @@ const languages = [['plaintext', '纯文本'], ['javascript', 'JavaScript'], ['t
 .blog-palette button:not(.el-button) { width: 22px; height: 22px; border-radius: 4px; border: 1px solid #8c939d66; cursor: pointer; }
 .blog-palette button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
 @media (max-width: 640px) { .blog-editor-toolbar { top: calc(var(--site-header-height, 70px) + 4px); gap: 6px; padding: 9px 0; }.blog-toolbar-group { padding-right: 5px; } }
+.blog-editor-toolbar { padding: 10px; border: 1px solid var(--el-border-color); border-radius: 10px; margin-bottom: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+.blog-editor-toolbar :deep(.el-button) { min-width: 36px; min-height: 36px; padding: 0 10px; font-size: 13px; }
+.blog-editor-toolbar :deep(.el-button:focus-visible) { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+@media (max-width: 640px) { .blog-editor-toolbar { padding: 8px; } }
 </style>
